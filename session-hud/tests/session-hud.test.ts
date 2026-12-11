@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type {
+  ConfigRow,
   PaneOpenArgs,
   RenderPropsOf,
   SessionContextBreakdown,
@@ -74,6 +75,20 @@ test('shows usage against the configured context maximum on terminal and desktop
   let branch = 'feature/session-branch-indicator'
   let isGitRepository = true
   let configuredTarget: unknown
+  const targetRow: ConfigRow = {
+    key: 'session-hud@traversy-mods.context_max_tokens',
+    label: 'Context target',
+    kind: 'number',
+    value: 300_000,
+    provider: { plugin: 'session-hud', tier: 'user' },
+    isLocked: false,
+  }
+  const otherRow: ConfigRow = {
+    ...targetRow,
+    key: 'other-mod.context_max_tokens',
+    provider: { plugin: 'other-mod', tier: 'user' },
+  }
+  let configRows: ConfigRow[] = []
   let isDetailsOpen = false
   const opened: PaneOpenArgs[] = []
 
@@ -110,8 +125,10 @@ test('shows usage against the configured context maximum on terminal and desktop
     },
   }))
   on('tool.call', () => ({ result: { stdout: '', stderr: '', interrupted: false } }))
+  on('config.list', () => ({ value: configRows }))
   on('config.set', ($, event) => {
-    configuredTarget = event.value
+    if (!configRows.some(row => row.key === event.key)) throw new Error('Unknown config key')
+    configuredTarget = { key: event.key, value: event.value }
     return { value: event.value }
   })
 
@@ -222,6 +239,7 @@ test('shows usage against the configured context maximum on terminal and desktop
     const changeTarget = await pane.find({ type: 'Button', key: 'change-context-target' })
     expect(changeTarget?.props).toMatchObject({ label: 'Change', variant: 'secondary' })
     configuredTarget = undefined
+    configRows = [otherRow]
     await pane.press({ key: 'change-context-target' })
     expect(await pane.find({ type: 'Input', key: 'context-target-input' })).toBeDefined()
     await pane.input({ key: 'context-target-input', text: 'not a number' })
@@ -229,7 +247,16 @@ test('shows usage against the configured context maximum on terminal and desktop
     expect(await pane.find({ type: 'Text', text: 'Enter 10k to 10m, such as 300k or 1m.' }))
       .toBeDefined()
     await pane.input({ key: 'context-target-input', text: '500k' })
-    expect(configuredTarget).toBe(500_000)
+    expect(configuredTarget).toBeUndefined()
+    expect(await pane.find({ type: 'Text', text: 'Change the context target from /config.' })).toBeDefined()
+    const key = surface === 'terminal' ? targetRow.key : 'session-hud.context_max_tokens'
+    configRows.push({
+      ...targetRow,
+      key,
+      provider: { plugin: surface === 'terminal' ? 'session-hud' : 'session-hud@traversy-mods', tier: 'user' },
+    })
+    await pane.input({ key: 'context-target-input', text: '500k' })
+    expect(configuredTarget).toEqual({ key, value: 500_000 })
     expect(await pane.find({ type: 'Text', text: 'Five-hour usage' })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'Weekly usage' })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: '64%' })).toBeDefined()

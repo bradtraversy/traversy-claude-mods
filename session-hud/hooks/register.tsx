@@ -164,10 +164,17 @@ async function saveContextTarget($: EngineInterface, answer: string): Promise<vo
       return
     }
 
-    const result = await $.config.set({
-      key: 'session-hud.context_max_tokens',
-      value: target,
-    })
+    const rows = await $.config.list()
+    const [targetRow, duplicate] = rows.filter(row =>
+      row.provider.plugin.split('@')[0] === 'session-hud' && row.key.endsWith('.context_max_tokens'),
+    )
+    if (!targetRow || duplicate) {
+      contextTargetError = 'Change the context target from /config.'
+      $.ui.invalidate('ui.render')
+      return
+    }
+
+    const result = await $.config.set({ key: targetRow.key, value: target })
 
     if ('deny' in result && result.deny) {
       contextTargetError = result.deny
