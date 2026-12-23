@@ -143,13 +143,20 @@ async function openCommitFile($: EngineInterface, root: string, file: CommitFile
 }
 
 async function openInCode($: EngineInterface, root: string, path: string): Promise<void> {
-  await launch($, splitPath(path).name, openCommand(`${root}/${path}`, root))
+  await launch($, splitPath(path).name, openCommand(await isMac($), `${root}/${path}`, root))
 }
 
-async function launch($: EngineInterface, name: string, { argv, init }: ReturnType<typeof openCommand>): Promise<void> {
+async function isMac($: EngineInterface): Promise<boolean> {
+  return $.process.run(['uname', '-s'], { timeoutMs: 3_000 }).then(
+    run => run.stdout.trim() === 'Darwin',
+    () => false,
+  )
+}
+
+async function launch($: EngineInterface, name: string, { argv, init, launcher }: ReturnType<typeof openCommand>): Promise<void> {
   try {
     const run = await $.process.run(argv, init)
-    if (run.exitCode !== 0) $.ui.toast(`Could not open ${name} in VS Code: ${firstLine(run.stderr) || `systemd-run exited ${run.exitCode}`}`)
+    if (run.exitCode !== 0) $.ui.toast(`Could not open ${name} in VS Code: ${firstLine(run.stderr) || `${launcher} exited ${run.exitCode}`}`)
   } catch (err) {
     $.ui.toast(`Could not open ${name} in VS Code: ${err instanceof Error ? err.message : String(err)}`)
   }
@@ -223,6 +230,12 @@ async function viewDiff($: EngineInterface, target: DiffTarget): Promise<void> {
   }
 }
 
+/** The user's own temporary folder, which other users cannot read: Linux sets the first, macOS the second. */
+async function privateTmp($: EngineInterface): Promise<string> {
+  const dir = (await $.env.get('XDG_RUNTIME_DIR').catch(() => undefined)) || (await $.env.get('TMPDIR').catch(() => undefined)) || '/tmp'
+  return dir.replace(/\/+$/, '')
+}
+
 /** Opens `target` in VS Code's diff editor, as its Source Control does; an untracked or conflicted file opens as it is. */
 async function openDiffInCode($: EngineInterface, target: DiffTarget): Promise<void> {
   const path = targetPath(target)
@@ -232,15 +245,14 @@ async function openDiffInCode($: EngineInterface, target: DiffTarget): Promise<v
   let left: string
   let right: string
   try {
-    const tmp = (await $.env.get('XDG_RUNTIME_DIR').catch(() => undefined)) || '/tmp'
-    const dir = `${tmp}/source-control-diff/${splitPath(target.root).name}`
+    const dir = `${await privateTmp($)}/source-control-diff/${splitPath(target.root).name}`
     left = await sideFile($, target.root, dir, sides[0])
     right = await sideFile($, target.root, dir, sides[1])
   } catch (err) {
     $.ui.toast(`Could not open the diff of ${name}: ${err instanceof Error ? err.message : String(err)}`)
     return
   }
-  await launch($, name, diffCommand(left, right, target.root))
+  await launch($, name, diffCommand(await isMac($), left, right, target.root))
 }
 
 async function commit($: EngineInterface, text: string, stageAll = false): Promise<void> {

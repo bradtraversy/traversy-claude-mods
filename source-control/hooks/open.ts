@@ -6,17 +6,22 @@ export const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!
 // be left running with after an update. systemd-run starts it from the user's service manager.
 export const OPEN_WITH = ['systemd-run', '--user', '--collect', '--quiet', '--same-dir', 'code']
 
-function codeCommand(args: string[], root: string) {
+// macOS has a `code` command only once the user installs it. `open` finds the app without it, and
+// only a new instance (-n) reads --args: it hands them to a VS Code already running and quits.
+export const MAC_OPEN_WITH = ['open', '-n', '-b', 'com.microsoft.VSCode', '--args']
+
+function codeCommand(isMac: boolean, args: string[], root: string) {
   return {
-    argv: ['sh', '-c', LINUX_LAUNCH, 'sh', ...OPEN_WITH, ...args],
+    argv: isMac ? [...MAC_OPEN_WITH, ...args] : ['sh', '-c', LINUX_LAUNCH, 'sh', ...OPEN_WITH, ...args],
     init: { cwd: root, timeoutMs: 10_000 },
+    launcher: isMac ? 'open' : 'systemd-run',
   }
 }
 
-export function openCommand(path: string, root: string) {
-  return codeCommand(['-g', path], root)
+export function openCommand(isMac: boolean, path: string, root: string) {
+  return codeCommand(isMac, ['-g', path], root)
 }
 
-export function diffCommand(left: string, right: string, root: string) {
-  return codeCommand(['-d', left, right], root)
+export function diffCommand(isMac: boolean, left: string, right: string, root: string) {
+  return codeCommand(isMac, ['-d', left, right], root)
 }

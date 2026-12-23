@@ -3,7 +3,7 @@ import type { FoundElement } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { REF_COLOR, REMOTE_COLOR } from '../hooks/graph'
-import { LINUX_LAUNCH } from '../hooks/open'
+import { LINUX_LAUNCH, MAC_OPEN_WITH } from '../hooks/open'
 
 const PANE = {
   plugin: 'source-control',
@@ -31,7 +31,7 @@ const DIFF = ['diff --git a/x b/x', 'index 1..2 100644', '--- a/x', '+++ b/x', H
 type Call = { argv: string[]; stdin?: string; cwd?: string }
 
 /** A repo whose `status` and `diff` a test may change before the pane reads them again. */
-function fakeRepo(on: On, openExit = 0, missing: string[] = []) {
+function fakeRepo(on: On, openExit = 0, missing: string[] = [], system: 'Linux' | 'Darwin' = 'Linux') {
   const calls: Call[] = []
   const toasts: string[] = []
   const opens: { id: string; title?: string; focus?: true }[] = []
@@ -59,7 +59,8 @@ function fakeRepo(on: On, openExit = 0, missing: string[] = []) {
     const argv = [...e.argv]
     calls.push({ argv, ...(e.init?.stdin === undefined ? {} : { stdin: e.init.stdin }), ...(e.init?.cwd === undefined ? {} : { cwd: e.init.cwd }) })
     const done = (exitCode: number, stdout = '') => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
-    if (argv[0] === 'sh') return done(openExit)
+    if (argv[0] === 'uname') return done(0, `${system}\n`)
+    if (argv[0] === 'sh' || argv[0] === 'open') return done(openExit)
     if (argv.includes('rev-parse')) return done(0, '/repo\n')
     if (argv.includes('cat-file')) return done(0, `blob ${argv.at(-1)}\n`)
     if (argv.includes('diff') || argv.includes('-p')) return done(argv.includes('--no-index') ? 1 : 0, repo.diff)
@@ -138,6 +139,30 @@ test('a failed open says why in a toast', async ($, on) => {
   await ui.press({ key: 'retry' })
   await ui.press({ key: 'openfile:staged:src/staged.ts' })
   expect(repo.toasts).toEqual(['Could not open staged.ts in VS Code: systemd-run exited 1'])
+  await ui.unmount()
+})
+
+test('on macOS the open icon starts VS Code with open, and a failure names it', async ($, on) => {
+  const repo = fakeRepo(on, 1, [], 'Darwin')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'retry' })
+  await ui.press({ key: 'openfile:staged:src/staged.ts' })
+  expect(repo.calls.find(c => c.argv[0] === 'open')).toEqual({ argv: [...MAC_OPEN_WITH, '-g', '/repo/src/staged.ts'], cwd: '/repo' })
+  expect(repo.calls.some(c => c.argv[0] === 'sh')).toBe(false)
+  expect(repo.toasts).toEqual(['Could not open staged.ts in VS Code: open exited 1'])
+  await ui.unmount()
+})
+
+test("on macOS a VS Code diff keeps its old side in the user's own temporary folder", { options: { diff_view: 'vscode' } }, async ($, on) => {
+  const repo = fakeRepo(on, 0, [], 'Darwin')
+  mock.env(on, { TMPDIR: '/var/folders/x/T/' })
+  const old = '/var/folders/x/T/source-control-diff/repo/index/src/changed.ts'
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'retry' })
+  await ui.press({ key: 'open:changes:src/changed.ts' })
+  expect(repo.writes).toEqual([{ path: old, text: 'blob :src/changed.ts\n' }])
+  expect(repo.calls.find(c => c.argv[0] === 'open')?.argv).toEqual([...MAC_OPEN_WITH, '-d', old, '/repo/src/changed.ts'])
+  expect(repo.toasts).toEqual([])
   await ui.unmount()
 })
 
