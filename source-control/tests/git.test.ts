@@ -191,7 +191,7 @@ describe('diffs', () => {
 
 describe('openCommand', () => {
   test('opens through systemd-run inside filetree\'s detached launch', () => {
-    const { argv, init } = openCommand('/repo/src/a file.ts', '/repo')
+    const { argv, init } = openCommand(false, '/repo/src/a file.ts', '/repo')
     expect(argv).toEqual([
       'sh', '-c', LINUX_LAUNCH, 'sh',
       'systemd-run', '--user', '--collect', '--quiet', '--same-dir', 'code', '-g', '/repo/src/a file.ts',
@@ -201,9 +201,16 @@ describe('openCommand', () => {
   })
 
   test('a diff runs code -d with the old side first', () => {
-    const { argv, init } = diffCommand('/tmp/source-control-diff/repo/index/a.ts', '/repo/a.ts', '/repo')
+    const { argv, init } = diffCommand(false, '/tmp/source-control-diff/repo/index/a.ts', '/repo/a.ts', '/repo')
     expect(argv.slice(4)).toEqual(['systemd-run', '--user', '--collect', '--quiet', '--same-dir', 'code', '-d', '/tmp/source-control-diff/repo/index/a.ts', '/repo/a.ts'])
     expect(init).toEqual({ cwd: '/repo', timeoutMs: 10_000 })
+  })
+
+  test('macOS starts VS Code with open, with no code command or shell', () => {
+    const { argv, init } = openCommand(true, '/repo/src/a file.ts', '/repo')
+    expect(argv).toEqual(['open', '-n', '-b', 'com.microsoft.VSCode', '--args', '-g', '/repo/src/a file.ts'])
+    expect(init).toEqual({ cwd: '/repo', timeoutMs: 10_000 })
+    expect(diffCommand(true, '/tmp/index/a.ts', '/repo/a.ts', '/repo').argv.slice(5)).toEqual(['-d', '/tmp/index/a.ts', '/repo/a.ts'])
   })
 })
 

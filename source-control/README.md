@@ -83,8 +83,8 @@ The pane reads the repository again after Claude edits or writes a file, after a
 ## Things to know
 
 - Commits made from the pane run without your repository's Git hooks. Claude Code runs Git from mods with repo hooks off, so `pre-commit` and `commit-msg` hooks do not run. Commit from the terminal or VS Code when a hook matters.
-- Opening files and diffs in VS Code works on Linux. The pane runs `code -g <file>`, or `code -d <old> <new>` for a diff, through `systemd-run --user`, so the snap build of VS Code starts even from the desktop app. On other systems it shows a message that VS Code could not be opened.
-- For a VS Code diff, the old side, and the new side when it is not the file in your working tree, is written to `$XDG_RUNTIME_DIR/source-control-diff/<repo>/` (or `/tmp` when that is not set). An added or deleted side is an empty file.
+- Opening files and diffs in VS Code works on Linux and macOS. The pane starts VS Code with `-g <file>`, or `-d <old> <new>` for a diff. On Linux it runs `code` through `systemd-run --user`, so the snap build of VS Code starts even from the desktop app. On macOS it uses `open`, so you don't need to install the `code` command. On other systems it shows a message that VS Code could not be opened.
+- For a VS Code diff, the old side, and the new side when it is not the file in your working tree, is written to `source-control-diff/<repo>/` in `$XDG_RUNTIME_DIR`, or `$TMPDIR` when that is not set, as on macOS (or `/tmp` with neither). An added or deleted side is an empty file.
 - A binary file, a rename with no content changes, or a mode change has no lines to compare, so the diff pane shows Git's own summary of it. A merge conflict's diff is shown as plain text.
 - The pane follows the session's working directory. Start the session inside the repository you want to see.
 - Very long change lists show their first 300 files per group.
