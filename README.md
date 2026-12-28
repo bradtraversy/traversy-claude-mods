@@ -2,13 +2,13 @@
 
 Four small Claude Code mods for long sessions: a telemetry strip above the prompt, cleaner tool-use cards in the transcript, suggested next prompts after each turn, and a VS Code style Source Control pane beside the chat. All four work in the terminal and in the Code tab of Claude Desktop.
 
+Install Session HUD, Tool Cards, and Source Control with one command:
+
 ```bash
-claude plugin marketplace add bradtraversy/traversy-claude-mods
-claude plugin install session-hud@traversy-mods
-claude plugin install tool-cards@traversy-mods
-claude plugin install next-steps@traversy-mods
-claude plugin install source-control@traversy-mods
+claude plugin install essentials --marketplace bradtraversy/traversy-claude-mods
 ```
+
+`essentials` is a bundle with no features of its own. It leaves out Next Steps, because after each turn that mod sends your last few messages to Haiku, which uses your Claude plan. To add it, or to install only the mods you want, see [Quick start](#quick-start).
 
 These go with the following [YouTube Video](https://youtu.be/uizaxuzgEAk)
 
@@ -87,7 +87,7 @@ Visual elements do not appear in the VS Code chat panel, `claude -p`, Agent SDK 
 
 ## Requirements
 
-- Claude Code 2.1.287 or newer for terminal use
+- Claude Code 2.1.292 or newer for terminal use, which the one-command install needs
 - A desktop app version that includes Claude Code 2.1.286 or newer for the Code tab
 - Git, so Claude Code can clone this marketplace
 
@@ -101,32 +101,33 @@ In the desktop Code tab, enter `/status` and check the Claude Code version.
 
 ## Quick start
 
-### 1. Add the marketplace
+### 1. Install the mods
 
-Run this in your shell:
+Run this in your shell to add the marketplace and install Session HUD, Tool Cards, and Source Control:
+
+```bash
+claude plugin install essentials --marketplace bradtraversy/traversy-claude-mods
+```
+
+Next Steps isn't included, because it uses your Claude plan after each turn. To add it:
+
+```bash
+claude plugin install next-steps@traversy-mods
+```
+
+To pick single mods instead of the bundle, add the marketplace once, then install the ones you want:
 
 ```bash
 claude plugin marketplace add bradtraversy/traversy-claude-mods
-```
-
-You can also enter this in a Claude Code session:
-
-```text
-/plugin marketplace add bradtraversy/traversy-claude-mods
-```
-
-### 2. Install the mods you want
-
-```bash
 claude plugin install session-hud@traversy-mods
 claude plugin install tool-cards@traversy-mods
 claude plugin install next-steps@traversy-mods
 claude plugin install source-control@traversy-mods
 ```
 
-Inside an interactive session, the same commands start with `/plugin install` instead of `claude plugin install`.
+Inside an interactive session, the same commands start with `/plugin` instead of `claude plugin`.
 
-### 3. Load the mods
+### 2. Load the mods
 
 Start a new Claude Code session. If a session was already open when you installed or updated a mod, enter:
 
@@ -168,6 +169,7 @@ cd traversy-claude-mods
 
 ```bash
 claude plugin validate .
+claude plugin validate ./essentials
 claude plugin validate ./session-hud
 claude plugin validate ./tool-cards
 claude plugin validate ./next-steps
@@ -215,7 +217,7 @@ This is the easiest development setup for sharing the exact same working directo
 
 ## Anatomy of each mod
 
-Each directory follows the same basic structure:
+Each mod's directory follows the same basic structure. `essentials/` is not a mod: it holds only a `plugin.json` that lists the three mods as dependencies.
 
 ```text
 mod-name/
@@ -273,6 +275,8 @@ claude plugin update session-hud@traversy-mods
 
 Then restart the session or enter `/reload-plugins`.
 
+Update each mod by name, even if you installed it through `essentials`. Updating `essentials` doesn't update mods you already have.
+
 A local marketplace needs the same update command after you pull, since the installed copy only changes when the mod's `version` does.
 
 ## Disable or uninstall a mod
@@ -284,6 +288,12 @@ From the shell:
 ```bash
 claude plugin disable session-hud@traversy-mods
 claude plugin uninstall session-hud@traversy-mods
+```
+
+If you installed `essentials`, disable or uninstall it before you disable one of its mods. The three mods stay installed and enabled when you do. To remove the bundle and the mods it installed together:
+
+```bash
+claude plugin uninstall essentials@traversy-mods --prune
 ```
 
 ## Troubleshooting
