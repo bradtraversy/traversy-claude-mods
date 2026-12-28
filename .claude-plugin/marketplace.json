@@ -6,6 +6,11 @@
   },
   "plugins": [
     {
+      "name": "essentials",
+      "source": "./essentials",
+      "description": "Installs Session HUD, Tool Cards, and Source Control together"
+    },
+    {
       "name": "session-hud",
       "source": "./session-hud",
       "description": "Shows branch safety, context headroom, and account usage in a compact session telemetry strip"

@@ -1,0 +1,7 @@
+{
+  "name": "essentials",
+  "version": "0.1.0",
+  "description": "Installs Session HUD, Tool Cards, and Source Control together",
+  "author": { "name": "Brad Traversy" },
+  "dependencies": ["session-hud", "tool-cards", "source-control"]
+}
